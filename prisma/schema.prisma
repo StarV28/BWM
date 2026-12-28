@@ -1,0 +1,116 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        Int      @id @default(autoincrement())
+  email     String   @unique
+  name      String
+  
+  identities UserIdentity[]
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  memberships Membership[]
+}
+
+model UserIdentity {
+  id             Int    @id @default(autoincrement())
+  provider       String
+  providerUserId String
+
+  userId Int
+  user   User @relation(fields: [userId], references: [id])
+
+  @@unique([provider, providerUserId])
+}
+
+model Organization {
+  id            Int   @id @default(autoincrement())
+  name          String
+
+  memberships  Membership[]
+  roles        Role[]
+  invitations   Invitation[]
+}
+
+model Membership {
+  id              Int @id @default(autoincrement())
+  userId          Int
+  user            User @relation(fields: [userId], references: [id])
+
+  organizationId  Int 
+  organization    Organization @relation(fields: [organizationId], references: [id])
+
+  @@unique([userId, organizationId])
+
+  membershipRoles MembershipRole[]
+  createdInvitations Invitation[]
+}
+
+model Role {
+  id              Int @id @default(autoincrement())
+  name            String
+  scope           RoleScope @default(SYSTEM)
+
+  organizationId  Int? 
+  organization    Organization? @relation(fields: [organizationId], references: [id])
+
+  membershipRoles MembershipRole[]
+  invitationRoles  InvitationRole[]
+  @@unique([organizationId, name])
+}
+
+enum RoleScope {
+  SYSTEM
+  ORGANIZATION
+}
+
+model MembershipRole {
+ id               Int @id @default(autoincrement())
+ membershipId     Int
+ membership       Membership @relation(fields: [membershipId], references: [id])
+
+ roleId           Int 
+ role             Role @relation(fields: [roleId], references: [id])
+
+ @@unique([membershipId, roleId])
+}
+
+model Invitation {
+  id              Int @id @default(autoincrement())
+
+  organizationId  Int 
+  organization    Organization @relation(fields: [organizationId], references: [id])
+
+  email           String
+  tokenHash       String
+  expiresAt       DateTime
+  createdAt       DateTime  @default(now())
+
+  createdByMembershipId Int
+  createdByMembership   Membership  @relation(fields: [createdByMembershipId], references: [id])
+
+  invitationRoles InvitationRole[]
+  @@unique([tokenHash])
+  @@index([organizationId, email, expiresAt])
+  @@index([expiresAt])
+}
+
+model InvitationRole {
+  id              Int @id @default(autoincrement())
+
+  invitationId    Int
+  invitation      Invitation  @relation(fields: [invitationId], references: [id], onDelete: Cascade)
+
+  roleId          Int
+  role            Role  @relation(fields: [roleId], references: [id])
+
+  @@unique([invitationId, roleId])
+}
